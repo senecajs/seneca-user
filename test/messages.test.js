@@ -1,17 +1,14 @@
 /* Copyright (c) 2020 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-const Code = require('@hapi/code')
-const Lab = require('@hapi/lab')
-const expect = Code.expect
-const lab = (exports.lab = Lab.script())
+const { test } = require('node:test')
 
 const Shared = require('./shared')
 
 const SenecaMsgTest = require('seneca-msg-test')
 const Seneca = require('seneca')
 
-lab.test('messages', { timeout: 5555 }, async () => {
+test('messages', async () => {
   var seneca = Shared.make_seneca()
 
   var run = SenecaMsgTest(seneca, {

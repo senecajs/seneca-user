@@ -1,58 +1,56 @@
 /* Copyright (c) 2019-2020 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-const Lab = require('@hapi/lab')
-const Code = require('@hapi/code')
-const lab = (exports.lab = Lab.script())
-const expect = Code.expect
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
 
 const Seneca = require('seneca')
 const Plugin = require('..')
 
 const Shared = require('./shared')
 
-lab.test('happy', async () => {
+test('happy', async () => {
   var si = Shared.make_seneca()
   await si.ready()
-  expect(si.find_plugin('user')).exists()
+  assert.ok(null != si.find_plugin('user'))
 
   // double load works
   si.use('../user')
   await si.ready()
-  expect(si.find_plugin('user')).exists()
+  assert.ok(null != si.find_plugin('user'))
 })
 
-lab.test('export', async () => {
+test('export', async () => {
   var si = Shared.make_seneca()
   await si.ready()
 
   var find_user = si.export('user/find_user')
-  expect(find_user).function()
+  assert.equal(typeof find_user, 'function')
 
   var alice = await si.post('sys:user,register:user', {
     handle: 'alice',
   })
 
-  expect(alice.ok).true()
-  expect(alice.user.handle).equals('alice')
+  assert.equal(alice.ok, true)
+  assert.equal(alice.user.handle, 'alice')
 
   var found = await find_user(si, { handle: 'alice' })
-  expect(found.ok).true()
-  expect(found.why).not.exists()
-  expect(alice.user.data$()).contains(found.user.data$())
+  assert.equal(found.ok, true)
+  assert.ok(null == found.why)
+  contains(alice.user.data$(), found.user.data$())
 
   found = await find_user(
     si,
     { handle: 'alice' },
     { standard_user_fields: ['name'] },
   )
-  expect(found.ok).true()
-  expect(found.why).not.exists()
-  expect(found.user.handle).not.exists()
-  expect(alice.user.data$()).contains(found.user.data$())
+  assert.equal(found.ok, true)
+  assert.ok(null == found.why)
+  assert.ok(null == found.user.handle)
+  contains(alice.user.data$(), found.user.data$())
 })
 
-lab.test('bad-data', async () => {
+test('bad-data', async () => {
   var si = Shared.make_seneca()
   await si.ready()
 
@@ -63,7 +61,7 @@ lab.test('bad-data', async () => {
 
   var out = await si.post('sys:user,auth:user', { token: 'bad0' })
 
-  expect(out).equal({
+  assert.deepEqual(out, {
     login_id: bad_login0.id,
     ok: false,
     token: 'bad0',
@@ -71,7 +69,7 @@ lab.test('bad-data', async () => {
   })
 })
 
-lab.test('legacy-data', async () => {
+test('legacy-data', async () => {
   var si = Shared.make_seneca()
   await si.ready()
 
@@ -86,22 +84,22 @@ lab.test('legacy-data', async () => {
 
   var out = await si.post('sys:user,auth:user', { token: 'al0' })
 
-  expect(out.ok).true()
-  expect(out.user).contains({ handle: 'alice' })
-  expect(out.login).contains({ token: 'al0', handle: 'alice' })
+  assert.equal(out.ok, true)
+  contains(out.user, { handle: 'alice' })
+  contains(out.login, { token: 'al0', handle: 'alice' })
 })
 
-lab.test('handle-sanitize', async () => {
+test('handle-sanitize', async () => {
   var si = Shared.make_seneca()
   await si.ready()
 
   var opts = si.find_plugin('user').options
   var sanitize = opts.handle.sanitize
 
-  expect(sanitize('alice.anderson')).equal('alice_anderson')
+  assert.equal(sanitize('alice.anderson'), 'alice_anderson')
 })
 
-lab.test('array-options', async () => {
+test('array-options', async () => {
   var make = (options) =>
     Seneca({ legacy: false })
       .test()
@@ -113,8 +111,8 @@ lab.test('array-options', async () => {
   // defaults
   var si = await make({})
   var opts = si.find_plugin('user').options
-  expect(opts.handle.reserved).equal(['guest', 'visitor'])
-  expect(opts.fields.standard).equal([
+  assert.deepEqual(opts.handle.reserved, ['guest', 'visitor'])
+  assert.deepEqual(opts.fields.standard, [
     'handle',
     'email',
     'name',
@@ -126,28 +124,39 @@ lab.test('array-options', async () => {
   // a longer list replaces the default list
   si = await make({ handle: { reserved: ['guest', 'visitor', 'admin'] } })
   opts = si.find_plugin('user').options
-  expect(opts.handle.reserved).equal(['guest', 'visitor', 'admin'])
+  assert.deepEqual(opts.handle.reserved, ['guest', 'visitor', 'admin'])
   var admin = await si.post('sys:user,register:user', { handle: 'admin' })
-  expect(admin).contains({ ok: false, why: 'reserved' })
+  contains(admin, { ok: false, why: 'reserved' })
   await si.close()
 
   // an empty list reserves nothing
   si = await make({ handle: { reserved: [] } })
   opts = si.find_plugin('user').options
-  expect(opts.handle.reserved).equal([])
+  assert.deepEqual(opts.handle.reserved, [])
   var guest = await si.post('sys:user,register:user', { handle: 'guest' })
-  expect(guest.ok).true()
-  expect(guest.user.handle).equal('guest')
+  assert.equal(guest.ok, true)
+  assert.equal(guest.user.handle, 'guest')
   await si.close()
 
   // a shorter list is not filled up from the default list
   si = await make({ fields: { standard: ['handle'] } })
   opts = si.find_plugin('user').options
-  expect(opts.fields.standard).equal(['handle'])
+  assert.deepEqual(opts.fields.standard, ['handle'])
   await si.post('sys:user,register:user', { handle: 'alice' })
   var found = await si.post('sys:user,get:user', { handle: 'alice' })
-  expect(found.ok).true()
-  expect(found.user.handle).equal('alice')
-  expect(found.user.name).not.exists()
+  assert.equal(found.ok, true)
+  assert.equal(found.user.handle, 'alice')
+  assert.ok(null == found.user.name)
   await si.close()
 })
+
+// @hapi/code's include on an object: every key of the expected object is
+// present, with a deep strict equal value.
+function contains(actual, expected) {
+  assert.partialDeepStrictEqual(actual, expected)
+  for (const key of Object.keys(expected)) {
+    if (null != expected[key] && 'object' === typeof expected[key]) {
+      assert.deepEqual(actual[key], expected[key])
+    }
+  }
+}

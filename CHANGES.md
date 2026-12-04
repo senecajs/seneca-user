@@ -42,6 +42,14 @@ git history.
   is the `doc` script, which ran `seneca-doc`.
 * `repository.url` uses `git+https`, and `publishConfig` sets public
   access. The Travis CI file is removed.
+* Tests run on the Node.js test runner (`node:test`) with
+  `node:assert/strict`. `@hapi/lab` and `@hapi/code` are removed from
+  the development dependencies. The 26 tests are the same, and `npm test`
+  still fails below 90% line coverage of `user.js` and `lib/`. The
+  `test-some`, `test-msgs` and `coveralls` scripts use `node --test` too.
+  Lab's lint and leak checks are not replaced, and `test/coverage.html`
+  is no longer written. The repository has an `.nvmrc` that selects
+  Node.js 24.
 
 
 ## 5.7.0 2020-05-08
