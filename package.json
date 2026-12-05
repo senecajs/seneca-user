@@ -15,10 +15,10 @@
   "license": "MIT",
   "main": "user.js",
   "scripts": {
-    "test": "lab -v -L  -t 90 -P test -I AggregateError,atob,btoa,AbortController,AbortSignal,EventTarget,Event,MessageChannel,MessagePort,MessageEvent,performance -r console -o stdout -r html -o test/coverage.html",
-    "test-some": "lab -v -L -P test -g",
-    "test-msgs": "lab -t 90 --coverage-exclude lib/hasher.js -P messages.test -r console -o stdout -r html -o test/coverage.html",
-    "coveralls": "lab -s -P test -I AggregateError,atob,btoa,DOMException,AbortController,AbortSignal,EventTarget,Event,MessageChannel,MessagePort,MessageEvent,performance,structuredClone -r lcov > ./coverage/lcov.info",
+    "test": "node --test --test-timeout=11111 --experimental-test-coverage --test-coverage-include=user.js --test-coverage-include=\"lib/**\" --test-coverage-lines=90 \"test/*.test.js\"",
+    "test-some": "node --test --test-timeout=11111 --test-name-pattern=\"$TEST_PATTERN\" \"test/*.test.js\"",
+    "test-msgs": "node --test --test-timeout=11111 --experimental-test-coverage --test-coverage-include=user.js --test-coverage-include=\"lib/**\" --test-coverage-exclude=lib/hasher.js --test-coverage-lines=90 test/messages.test.js",
+    "coveralls": "node --test --test-timeout=11111 --experimental-test-coverage --test-coverage-include=user.js --test-coverage-include=\"lib/**\" --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/*.test.js\"",
     "prettier": "prettier --write --no-semi --single-quote *.js lib/*.js test/*.js",
     "reset": "npm run clean && npm i && npm test",
     "clean": "rm -rf node_modules package-lock.json yarn.lock",
@@ -58,8 +58,6 @@
     "uuid": "^10.0.0"
   },
   "devDependencies": {
-    "@hapi/code": "9",
-    "@hapi/lab": "25",
     "@seneca/entity": "^29.0.0",
     "prettier": "^3.3.1",
     "seneca": "^4.0.0",

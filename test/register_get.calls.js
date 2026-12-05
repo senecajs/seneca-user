@@ -1,7 +1,7 @@
 /* Copyright (c) 2020-2022 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-const Assert = require('assert')
+const Assert = require('node:assert/strict')
 
 var print_calls = false
 

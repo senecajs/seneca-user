@@ -1,110 +1,126 @@
 /* Copyright (c) 2020 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-const Code = require('@hapi/code')
-const Lab = require('@hapi/lab')
+const { test, after } = require('node:test')
+const assert = require('node:assert/strict')
 
-const SenecaMsgTest = require('seneca-msg-test')
 const Seneca = require('seneca')
 
-var expect = Code.expect
-var lab = (exports.lab = Lab.script())
-
 var User = require('..')
+var Hasher = require('../lib/hasher')
 var intern = User.intern
+
+// The password hasher runs in a child process, which keeps this test process
+// alive while it runs. The tests here do not close their Seneca instances, so
+// stop it after the last test.
+after(() => Hasher.close())
 
 // The default options as Seneca resolves them from the defaults shape.
 function default_options() {
   return Seneca.valid(User.defaults({ valid: Seneca.valid }))({})
 }
 
-lab.test('make_seneca', async () => {
+test('make_seneca', async () => {
   var si = await make_seneca()
-  expect(si).exist()
+  assert.ok(null != si)
   await si.close()
 })
 
-lab.test('make_handle', async () => {
+test('make_handle', async () => {
   var h0 = intern.make_handle()
-  expect(typeof h0).equal('string')
-  expect(h0.length).equal(12)
-  expect(h0.match(/^[a-z]+$/)).exists()
+  assert.equal(typeof h0, 'string')
+  assert.equal(h0.length, 12)
+  assert.ok(null != h0.match(/^[a-z]+$/))
 })
 
-lab.test('ensure_handle', async () => {
+test('ensure_handle', async () => {
   var opts0 = default_options()
 
   var msg0 = { handle: 'foo' }
-  expect(intern.ensure_handle(msg0, opts0)).equal('foo')
+  assert.equal(intern.ensure_handle(msg0, opts0), 'foo')
 
   // downcasing
   var ud0D = { handle: 'Foo' }
-  expect(intern.ensure_handle(ud0D, opts0)).equal('foo')
+  assert.equal(intern.ensure_handle(ud0D, opts0), 'foo')
 
   var ud1 = { handle: 'foo' }
-  expect(intern.ensure_handle(ud1, opts0)).equal('foo')
+  assert.equal(intern.ensure_handle(ud1, opts0), 'foo')
 
   var ud2 = { email: 'foo@example.com' }
-  expect(intern.ensure_handle(ud2, opts0)).startsWith('foo')
+  assert.ok(intern.ensure_handle(ud2, opts0).startsWith('foo'))
 
   var opts1 = Seneca.util.deep({}, default_options(), {
     handle: { downcase: false },
   })
 
   var ud6 = { handle: 'Foo' }
-  expect(intern.ensure_handle(ud6, opts1)).equal('Foo')
+  assert.equal(intern.ensure_handle(ud6, opts1), 'Foo')
 })
 
-lab.test('fix_nick_handle', async () => {
+test('fix_nick_handle', async () => {
   var o = { handle: { downcase: true } }
 
-  expect(intern.fix_nick_handle(null, o)).equal(null)
-  expect(intern.fix_nick_handle({}, o)).equal({})
+  assert.equal(intern.fix_nick_handle(null, o), null)
+  assert.deepEqual(intern.fix_nick_handle({}, o), {})
 
-  expect(intern.fix_nick_handle({ handle: 'foo' }, o)).equal({ handle: 'foo' })
-  expect(intern.fix_nick_handle({ user_data: { handle: 'foo' } }, o)).equal({
-    user_data: { handle: 'foo' },
+  assert.deepEqual(intern.fix_nick_handle({ handle: 'foo' }, o), {
+    handle: 'foo',
   })
-  expect(intern.fix_nick_handle({ user: { handle: 'foo' } }, o)).equal({
+  assert.deepEqual(
+    intern.fix_nick_handle({ user_data: { handle: 'foo' } }, o),
+    {
+      user_data: { handle: 'foo' },
+    },
+  )
+  assert.deepEqual(intern.fix_nick_handle({ user: { handle: 'foo' } }, o), {
     user: { handle: 'foo' },
   })
-  expect(intern.fix_nick_handle({ q: { handle: 'foo' } }, o)).equal({
+  assert.deepEqual(intern.fix_nick_handle({ q: { handle: 'foo' } }, o), {
     q: { handle: 'foo' },
   })
 
-  expect(intern.fix_nick_handle({ nick: 'foo' }, o)).equal({ handle: 'foo' })
-  expect(intern.fix_nick_handle({ nick: 'Foo' }, o)).equal({ handle: 'foo' })
-  expect(intern.fix_nick_handle({ user_data: { nick: 'foo' } }, o)).equal({
+  assert.deepEqual(intern.fix_nick_handle({ nick: 'foo' }, o), {
+    handle: 'foo',
+  })
+  assert.deepEqual(intern.fix_nick_handle({ nick: 'Foo' }, o), {
+    handle: 'foo',
+  })
+  assert.deepEqual(intern.fix_nick_handle({ user_data: { nick: 'foo' } }, o), {
     user_data: { handle: 'foo' },
   })
-  expect(intern.fix_nick_handle({ user: { nick: 'foo' } }, o)).equal({
+  assert.deepEqual(intern.fix_nick_handle({ user: { nick: 'foo' } }, o), {
     user: { handle: 'foo' },
   })
-  expect(
+  assert.deepEqual(
     intern.fix_nick_handle({ user: { nick: 'bar', handle: 'foo' } }, o),
-  ).equal({ user: { handle: 'foo' } })
-  expect(intern.fix_nick_handle({ q: { nick: 'foo' } }, o)).equal({
+    { user: { handle: 'foo' } },
+  )
+  assert.deepEqual(intern.fix_nick_handle({ q: { nick: 'foo' } }, o), {
     q: { handle: 'foo' },
   })
 
-  expect(intern.fix_nick_handle({ user_data: {} }, o)).equal({ user_data: {} })
-  expect(intern.fix_nick_handle({ user: {} }, o)).equal({ user: {} })
-  expect(intern.fix_nick_handle({ q: {} }, o)).equal({ q: {} })
+  assert.deepEqual(intern.fix_nick_handle({ user_data: {} }, o), {
+    user_data: {},
+  })
+  assert.deepEqual(intern.fix_nick_handle({ user: {} }, o), { user: {} })
+  assert.deepEqual(intern.fix_nick_handle({ q: {} }, o), { q: {} })
 
   var o2 = { handle: { downcase: false } }
-  expect(intern.fix_nick_handle({ nick: 'Foo' }, o2)).equal({ handle: 'Foo' })
-  expect(intern.fix_nick_handle({ user: { nick: 'Foo' } }, o2)).equal({
+  assert.deepEqual(intern.fix_nick_handle({ nick: 'Foo' }, o2), {
+    handle: 'Foo',
+  })
+  assert.deepEqual(intern.fix_nick_handle({ user: { nick: 'Foo' } }, o2), {
     user: { handle: 'Foo' },
   })
-  expect(intern.fix_nick_handle({ user_data: { nick: 'Foo' } }, o2)).equal({
+  assert.deepEqual(intern.fix_nick_handle({ user_data: { nick: 'Foo' } }, o2), {
     user_data: { handle: 'Foo' },
   })
-  expect(intern.fix_nick_handle({ q: { nick: 'Foo' } }, o2)).equal({
+  assert.deepEqual(intern.fix_nick_handle({ q: { nick: 'Foo' } }, o2), {
     q: { handle: 'Foo' },
   })
 })
 
-lab.test('find_user', async () => {
+test('find_user', async () => {
   var si = make_seneca()
 
   var alice = await si.post('sys:user,register:user', {
@@ -113,7 +129,7 @@ lab.test('find_user', async () => {
       foo: 1,
     },
   })
-  expect(alice.ok).true()
+  assert.equal(alice.ok, true)
 
   var bob = await si.post('sys:user,register:user', {
     user_data: {
@@ -122,15 +138,15 @@ lab.test('find_user', async () => {
       bar: 2,
     },
   })
-  expect(bob.ok).true()
+  assert.equal(bob.ok, true)
 
   var ctx = intern.make_ctx({}, default_options())
 
   var msg0 = { handle: 'alice' }
   var found = await intern.find_user(si, msg0, ctx)
-  expect(found.ok).true()
-  expect(found.user.handle).equal('alice')
-  expect(found.user.data$()).equal({
+  assert.equal(found.ok, true)
+  assert.equal(found.user.handle, 'alice')
+  assert.deepEqual(found.user.data$(), {
     entity$: {
       base: 'sys',
       name: 'user',
@@ -141,13 +157,13 @@ lab.test('find_user', async () => {
     active: true,
     name: 'alice',
   })
-  expect(found.why).undefined()
+  assert.equal(found.why, undefined)
 
   var msg1 = { handle: 'bob' }
   found = await intern.find_user(si, msg1, ctx)
-  expect(found.ok).true()
-  expect(found.user.handle).equal('bob')
-  expect(found.user.data$()).equal({
+  assert.equal(found.ok, true)
+  assert.equal(found.user.handle, 'bob')
+  assert.deepEqual(found.user.data$(), {
     entity$: {
       base: 'sys',
       name: 'user',
@@ -158,61 +174,61 @@ lab.test('find_user', async () => {
     active: true,
     name: 'bob',
   })
-  expect(found.why).undefined()
+  assert.equal(found.why, undefined)
 
   var msg2 = { handle: 'not-bob' }
   found = await intern.find_user(si, msg2, ctx)
-  expect(found.ok).false()
-  expect(found.user).equal(null)
-  expect(found.why).equals('user-not-found')
+  assert.equal(found.ok, false)
+  assert.equal(found.user, null)
+  assert.equal(found.why, 'user-not-found')
 
   var msg3 = { q: { foo: 1 } }
   found = await intern.find_user(si, msg3, ctx)
-  expect(found.ok).false()
-  expect(found.user).equal(null)
-  expect(found.why).equals('multiple-matching-users')
+  assert.equal(found.ok, false)
+  assert.equal(found.user, null)
+  assert.equal(found.why, 'multiple-matching-users')
 
   var msg4 = {}
   found = await intern.find_user(si, msg4, ctx)
-  expect(found.ok).false()
-  expect(found.user).equal(null)
-  expect(found.why).equals('no-user-query')
+  assert.equal(found.ok, false)
+  assert.equal(found.user, null)
+  assert.equal(found.why, 'no-user-query')
 
   // unique field works
   var msg5 = { q: { bar: 2 } }
   found = await intern.find_user(si, msg5, ctx)
-  expect(found.ok).true()
-  expect(found.user.handle).equal('bob')
+  assert.equal(found.ok, true)
+  assert.equal(found.user.handle, 'bob')
 
   // nobody matches
   var msg5 = { q: { 'not-a-field': 3 } }
   found = await intern.find_user(si, msg5, ctx)
-  expect(found.ok).false()
-  expect(found.why).equals('user-not-found')
+  assert.equal(found.ok, false)
+  assert.equal(found.why, 'user-not-found')
 
   // by id
   var msg6 = { id: alice.user.id }
   var found = await intern.find_user(si, msg6, ctx)
-  expect(found.ok).true()
-  expect(alice.user.data$()).contains(found.user.data$())
-  expect(found.why).undefined()
+  assert.equal(found.ok, true)
+  contains(alice.user.data$(), found.user.data$())
+  assert.equal(found.why, undefined)
 
   // by user
   var msg7 = { user: alice.user }
   var found = await intern.find_user(si, msg7, ctx)
-  expect(found.ok).true()
-  expect(alice.user.data$()).equals(found.user.data$())
-  expect(found.why).undefined()
+  assert.equal(found.ok, true)
+  assert.deepEqual(alice.user.data$(), found.user.data$())
+  assert.equal(found.why, undefined)
 
   // by user as query
   var msg8 = { user: alice.user.data$(false) }
   var found = await intern.find_user(si, msg8, ctx)
-  expect(found.ok).true()
-  expect(alice.user.data$()).contains(found.user.data$())
-  expect(found.why).undefined()
+  assert.equal(found.ok, true)
+  contains(alice.user.data$(), found.user.data$())
+  assert.equal(found.why, undefined)
 })
 
-lab.test('make_login', async () => {
+test('make_login', async () => {
   var si = await make_seneca().ready()
 
   var alice = await si.post('sys:user,register:user', {
@@ -233,7 +249,7 @@ lab.test('make_login', async () => {
   }
 
   var login = await intern.make_login(spec)
-  expect(login.data$()).contains({
+  contains(login.data$(), {
     entity$: { zone: undefined, base: 'sys', name: 'login' },
     foo: 1,
     handle: 'alice',
@@ -244,20 +260,20 @@ lab.test('make_login', async () => {
     onetime_active: true,
   })
 
-  expect(login.token).string()
-  expect(login.token.length).above(31)
+  assert.equal(typeof login.token, 'string')
+  assert.ok(login.token.length > 31)
   //token: '252f1fb7-9725-4994-99c0-25054b95c36a',
 
-  expect(login.when).string()
-  expect(login.when.length).above(22)
+  assert.equal(typeof login.when, 'string')
+  assert.ok(login.when.length > 22)
   //when: '2020-02-16T12:32:45.303Z',
 
-  expect(login.onetime_token).string()
-  expect(login.onetime_token.length).above(31)
+  assert.equal(typeof login.onetime_token, 'string')
+  assert.ok(login.onetime_token.length > 31)
   //onetime_token: '9dfbcfb4-6aaf-4abd-9b12-959c9192a0c8',
 
-  expect(login.onetime_expiry).number()
-  expect(login.onetime_expiry).above(Date.now())
+  assert.equal(typeof login.onetime_expiry, 'number')
+  assert.ok(login.onetime_expiry > Date.now())
   //onetime_expiry: 1581857265303,
 
   // auto login
@@ -269,7 +285,7 @@ lab.test('make_login', async () => {
   }
 
   var login = await intern.make_login(spec)
-  expect(login.data$()).contains({
+  contains(login.data$(), {
     entity$: { zone: undefined, base: 'sys', name: 'login' },
     handle: 'alice',
     email: 'alice@example.com',
@@ -277,23 +293,23 @@ lab.test('make_login', async () => {
     active: true,
     why: 'auto-test-0',
   })
-  expect(login.onetime_active).not.exists()
+  assert.ok(null == login.onetime_active)
 })
 
-lab.test('build_pass_fields', async () => {
+test('build_pass_fields', async () => {
   var si = make_seneca()
 
   var ctx = intern.make_ctx({}, default_options())
 
   var msg0 = { pass: 'abcabcabc' }
   var pf0 = await intern.build_pass_fields(si, msg0, ctx)
-  expect(pf0.ok).true()
-  expect(pf0.fields.pass.length).above(32)
-  expect(pf0.fields.salt.length).above(16)
+  assert.equal(pf0.ok, true)
+  assert.ok(pf0.fields.pass.length > 32)
+  assert.ok(pf0.fields.salt.length > 16)
 
   var msg1 = { pass: 'abc' }
   var pf1 = await intern.build_pass_fields(si, msg1, ctx)
-  expect(pf1).equal({
+  assert.deepEqual(pf1, {
     ok: false,
     why: 'password-too-short',
     details: { password_length: 3, minimum: 8 },
@@ -301,111 +317,124 @@ lab.test('build_pass_fields', async () => {
 
   var msg2 = { pass: 'abcabcabc' }
   var pf2 = await intern.build_pass_fields(si, msg2, ctx)
-  expect(pf2.ok).true()
-  expect(pf2.fields.pass.length).above(32)
-  expect(pf2.fields.salt.length).above(16)
-  expect(pf2.fields.salt).not.equal(pf0.fields.salt)
-  expect(pf2.fields.pass).not.equal(pf0.fields.pass) // as salts differ
+  assert.equal(pf2.ok, true)
+  assert.ok(pf2.fields.pass.length > 32)
+  assert.ok(pf2.fields.salt.length > 16)
+  assert.notEqual(pf2.fields.salt, pf0.fields.salt)
+  assert.notEqual(pf2.fields.pass, pf0.fields.pass) // as salts differ
 
   var msg3 = { pass: 'abcabcabc', salt: 'foo' }
   var pf3 = await intern.build_pass_fields(si, msg3, ctx)
-  expect(pf3.ok).true()
+  assert.equal(pf3.ok, true)
 
   var msg4 = { pass: 'abcabcabc', salt: 'foo' }
   var pf4 = await intern.build_pass_fields(si, msg4, ctx)
-  expect(pf4.ok).true()
+  assert.equal(pf4.ok, true)
 
-  expect(pf3.fields.salt).equal(pf4.fields.salt)
-  expect(pf3.fields.pass).equal(pf4.fields.pass)
+  assert.equal(pf3.fields.salt, pf4.fields.salt)
+  assert.equal(pf3.fields.pass, pf4.fields.pass)
 
   var msg5 = { pass: 'abcabcabc', repeat: 'abcabcabc' }
   var pf5 = await intern.build_pass_fields(si, msg5, ctx)
-  expect(pf5.ok).true()
+  assert.equal(pf5.ok, true)
 
   var msg6 = { pass: 'abcabcabc', repeat: 'xyzxyzxyz' }
   var pf6 = await intern.build_pass_fields(si, msg6, ctx)
-  expect(pf6).equal({
+  assert.deepEqual(pf6, {
     ok: false,
     why: 'repeat-password-mismatch',
   })
 })
 
-lab.test('load_user_field', () => {
-  expect(intern.load_user_fields({})).equal({ q: { fields$: [] } })
-  expect(intern.load_user_fields({ a: 1 })).equal({ a: 1, q: { fields$: [] } })
-  expect(intern.load_user_fields({ a: 1 })).equal({ a: 1, q: { fields$: [] } })
-  expect(intern.load_user_fields({ a: 1 }, null)).equal({
+test('load_user_field', () => {
+  assert.deepEqual(intern.load_user_fields({}), { q: { fields$: [] } })
+  assert.deepEqual(intern.load_user_fields({ a: 1 }), {
     a: 1,
     q: { fields$: [] },
   })
-  expect(intern.load_user_fields({ a: 1 }, '')).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1 }), {
     a: 1,
     q: { fields$: [] },
   })
-  expect(intern.load_user_fields({ a: 1 }, 1)).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, null), {
     a: 1,
     q: { fields$: [] },
   })
-  expect(intern.load_user_fields({ a: 1 }, 'x')).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, ''), {
+    a: 1,
+    q: { fields$: [] },
+  })
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, 1), {
+    a: 1,
+    q: { fields$: [] },
+  })
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, 'x'), {
     a: 1,
     q: { fields$: ['x'] },
   })
-  expect(intern.load_user_fields({ a: 1 }, 'x', 'y')).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, 'x', 'y'), {
     a: 1,
     q: { fields$: ['x', 'y'] },
   })
-  expect(intern.load_user_fields({ a: 1 }, ['x', 'y'])).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, ['x', 'y']), {
     a: 1,
     q: { fields$: ['x', 'y'] },
   })
-  expect(intern.load_user_fields({ a: 1 }, 'x', ['y', 'z'])).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1 }, 'x', ['y', 'z']), {
     a: 1,
     q: { fields$: ['x', 'y', 'z'] },
   })
 
-  expect(intern.load_user_fields({ a: 1, q: {} }, 'x', ['y', 'z'])).equal({
+  assert.deepEqual(intern.load_user_fields({ a: 1, q: {} }, 'x', ['y', 'z']), {
     a: 1,
     q: { fields$: ['x', 'y', 'z'] },
   })
-  expect(intern.load_user_fields({ a: 1, q: { k: 1 } }, 'x', ['y', 'z'])).equal(
+  assert.deepEqual(
+    intern.load_user_fields({ a: 1, q: { k: 1 } }, 'x', ['y', 'z']),
     { a: 1, q: { k: 1, fields$: ['x', 'y', 'z'] } },
   )
 
-  expect(
+  assert.deepEqual(
     intern.load_user_fields({ a: 1, q: { fields$: [] } }, 'x', ['y', 'z']),
-  ).equal({ a: 1, q: { fields$: ['x', 'y', 'z'] } })
-  expect(
+    { a: 1, q: { fields$: ['x', 'y', 'z'] } },
+  )
+  assert.deepEqual(
     intern.load_user_fields({ a: 1, q: { k: 1, fields$: [] } }, 'x', [
       'y',
       'z',
     ]),
-  ).equal({ a: 1, q: { k: 1, fields$: ['x', 'y', 'z'] } })
+    { a: 1, q: { k: 1, fields$: ['x', 'y', 'z'] } },
+  )
 
-  expect(
+  assert.deepEqual(
     intern.load_user_fields({ a: 1, q: { fields$: ['q'] } }, 'x', ['y', 'z']),
-  ).equal({ a: 1, q: { fields$: ['q', 'x', 'y', 'z'] } })
-  expect(
+    { a: 1, q: { fields$: ['q', 'x', 'y', 'z'] } },
+  )
+  assert.deepEqual(
     intern.load_user_fields({ a: 1, q: { k: 1, fields$: ['q'] } }, 'x', [
       'y',
       'z',
     ]),
-  ).equal({ a: 1, q: { k: 1, fields$: ['q', 'x', 'y', 'z'] } })
+    { a: 1, q: { k: 1, fields$: ['q', 'x', 'y', 'z'] } },
+  )
 
-  expect(
+  assert.deepEqual(
     intern.load_user_fields({ a: 1, q: { fields$: ['q', 'x'] } }, 'x', [
       'y',
       'z',
     ]),
-  ).equal({ a: 1, q: { fields$: ['q', 'x', 'y', 'z'] } })
-  expect(
+    { a: 1, q: { fields$: ['q', 'x', 'y', 'z'] } },
+  )
+  assert.deepEqual(
     intern.load_user_fields({ a: 1, q: { k: 1, fields$: ['q', 'x'] } }, 'x', [
       'y',
       'z',
     ]),
-  ).equal({ a: 1, q: { k: 1, fields$: ['q', 'x', 'y', 'z'] } })
+    { a: 1, q: { k: 1, fields$: ['q', 'x', 'y', 'z'] } },
+  )
 })
 
-lab.test('valid_handle', async () => {
+test('valid_handle', async () => {
   var si = make_seneca()
 
   await si.ready()
@@ -415,7 +444,7 @@ lab.test('valid_handle', async () => {
   // console.dir(ctx)
 
   // naughty naughty
-  expect(await intern.valid_handle(si, '\x73\x68\x69\x74', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, '\x73\x68\x69\x74', ctx), {
     ok: false,
     why: 'disallowed',
     details: {
@@ -423,7 +452,7 @@ lab.test('valid_handle', async () => {
     },
   })
 
-  expect(await intern.valid_handle(si, 'guest', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, 'guest', ctx), {
     ok: false,
     why: 'reserved',
     details: {
@@ -431,7 +460,7 @@ lab.test('valid_handle', async () => {
     },
   })
 
-  expect(await intern.valid_handle(si, 'aa', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, 'aa', ctx), {
     ok: false,
     why: 'handle-too-short',
     details: {
@@ -441,7 +470,7 @@ lab.test('valid_handle', async () => {
     },
   })
 
-  expect(await intern.valid_handle(si, '0123456789123456', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, '0123456789123456', ctx), {
     ok: false,
     why: 'handle-too-long',
     details: {
@@ -451,17 +480,17 @@ lab.test('valid_handle', async () => {
     },
   })
 
-  expect(await intern.valid_handle(si, 'aaa', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, 'aaa', ctx), {
     handle: 'aaa',
     ok: true,
   })
 
-  expect(await intern.valid_handle(si, '012345678912345', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, '012345678912345', ctx), {
     handle: '012345678912345',
     ok: true,
   })
 
-  expect(await intern.valid_handle(si, null, ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, null, ctx), {
     ok: false,
     why: 'not-string',
     details: {
@@ -469,7 +498,7 @@ lab.test('valid_handle', async () => {
     },
   })
 
-  expect(await intern.valid_handle(si, {}, ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, {}, ctx), {
     ok: false,
     why: 'not-string',
     details: {
@@ -477,12 +506,12 @@ lab.test('valid_handle', async () => {
     },
   })
 
-  expect(await intern.valid_handle(si, 'AAA', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, 'AAA', ctx), {
     handle: 'aaa',
     ok: true,
   })
 
-  expect(await intern.valid_handle(si, '***', ctx)).equals({
+  assert.deepEqual(await intern.valid_handle(si, '***', ctx), {
     ok: false,
     why: 'invalid-chars',
     details: { handle: '***' },
@@ -495,26 +524,26 @@ lab.test('valid_handle', async () => {
       downcase: false,
     },
   })
-  expect(await intern.valid_handle(si, 'AAA', ctx0)).equals({
+  assert.deepEqual(await intern.valid_handle(si, 'AAA', ctx0), {
     handle: 'AAA',
     ok: true,
   })
 })
 
-lab.test('valid_email', async () => {
+test('valid_email', async () => {
   var si = make_seneca()
 
   await si.ready()
 
   var ctx = intern.make_ctx({}, si.find_plugin('user').options)
 
-  expect(await intern.valid_email(si, 'aaa@example.com', ctx)).equals({
+  assert.deepEqual(await intern.valid_email(si, 'aaa@example.com', ctx), {
     ok: true,
     email: 'aaa@example.com',
     why: null,
   })
 
-  expect(await intern.valid_email(si, 'example.com', ctx)).equals({
+  assert.deepEqual(await intern.valid_email(si, 'example.com', ctx), {
     ok: false,
     email: 'example.com',
     why: 'email-invalid-format',
@@ -524,14 +553,14 @@ lab.test('valid_email', async () => {
     email: 'alice@example.com',
   })
 
-  expect(await intern.valid_email(si, 'alice@example.com', ctx)).equals({
+  assert.deepEqual(await intern.valid_email(si, 'alice@example.com', ctx), {
     ok: false,
     email: 'alice@example.com',
     why: 'email-exists',
   })
 })
 
-lab.test('normalize_user_data', async () => {
+test('normalize_user_data', async () => {
   var si = await make_seneca().ready()
   var ctx = intern.make_ctx({}, si.find_plugin('user').options)
 
@@ -539,57 +568,75 @@ lab.test('normalize_user_data', async () => {
 
   // convenience field
   var r0 = { name: 'a' }
-  expect(nud({ name: 'a' })).equal(r0)
-  expect(nud({ user: { name: 'a' } })).equal(r0)
-  expect(nud({ user_data: { name: 'a' } })).equal(r0)
-  expect(nud({ name: 'a', user_data: { name: 'c' } })).equal(r0)
-  expect(nud({ user: { name: 'b' }, user_data: { name: 'a' } })).equal(r0)
-  expect(
+  assert.deepEqual(nud({ name: 'a' }), r0)
+  assert.deepEqual(nud({ user: { name: 'a' } }), r0)
+  assert.deepEqual(nud({ user_data: { name: 'a' } }), r0)
+  assert.deepEqual(nud({ name: 'a', user_data: { name: 'c' } }), r0)
+  assert.deepEqual(nud({ user: { name: 'b' }, user_data: { name: 'a' } }), r0)
+  assert.deepEqual(
     nud({ name: 'a', user: { name: 'b' }, user_data: { name: 'c' } }),
-  ).equal(r0)
-  expect(nud({ name: 'a', email: void 0 })).equal(r0)
+    r0,
+  )
+  assert.deepEqual(nud({ name: 'a', email: void 0 }), r0)
 
   // normal field
   var r1a = { foo: 1 }
   var r1b = {}
-  expect(nud({ foo: 3 })).equal(r1b)
-  expect(nud({ user: { foo: 1 } })).equal(r1a)
-  expect(nud({ user_data: { foo: 1 } })).equal(r1a)
-  expect(nud({ foo: 2, user_data: { foo: 1 } })).equal(r1a)
-  expect(nud({ user: { foo: 2 }, user_data: { foo: 1 } })).equal(r1a)
-  expect(nud({ foo: 3, user: { foo: 2 }, user_data: { foo: 1 } })).equal(r1a)
-  expect(nud({ foo: 3, bar: undefined })).equal(r1b)
-  expect(nud({ user: { foo: 1, bar: undefined } })).equal(r1a)
+  assert.deepEqual(nud({ foo: 3 }), r1b)
+  assert.deepEqual(nud({ user: { foo: 1 } }), r1a)
+  assert.deepEqual(nud({ user_data: { foo: 1 } }), r1a)
+  assert.deepEqual(nud({ foo: 2, user_data: { foo: 1 } }), r1a)
+  assert.deepEqual(nud({ user: { foo: 2 }, user_data: { foo: 1 } }), r1a)
+  assert.deepEqual(
+    nud({ foo: 3, user: { foo: 2 }, user_data: { foo: 1 } }),
+    r1a,
+  )
+  assert.deepEqual(nud({ foo: 3, bar: undefined }), r1b)
+  assert.deepEqual(nud({ user: { foo: 1, bar: undefined } }), r1a)
 
   // pass field
   var r2 = { pass: 'a' }
-  expect(nud({ pass: 'a' })).equal(r2)
-  expect(nud({ user: { pass: 'a' } })).equal(r2)
-  expect(nud({ user_data: { pass: 'a' } })).equal(r2)
-  expect(nud({ pass: 'a', user_data: { pass: 'c' } })).equal(r2)
-  expect(nud({ user: { pass: 'b' }, user_data: { pass: 'a' } })).equal(r2)
-  expect(
+  assert.deepEqual(nud({ pass: 'a' }), r2)
+  assert.deepEqual(nud({ user: { pass: 'a' } }), r2)
+  assert.deepEqual(nud({ user_data: { pass: 'a' } }), r2)
+  assert.deepEqual(nud({ pass: 'a', user_data: { pass: 'c' } }), r2)
+  assert.deepEqual(nud({ user: { pass: 'b' }, user_data: { pass: 'a' } }), r2)
+  assert.deepEqual(
     nud({ pass: 'a', user: { pass: 'b' }, user_data: { pass: 'c' } }),
-  ).equal(r2)
+    r2,
+  )
 
   // password -> pass
   var r3 = { pass: 'a' }
-  expect(nud({ password: 'a' })).equal(r3)
-  expect(nud({ user: { password: 'a' } })).equal(r3)
-  expect(nud({ user_data: { password: 'a' } })).equal(r3)
-  expect(nud({ password: 'a', user_data: { password: 'c' } })).equal(r3)
-  expect(nud({ user: { password: 'b' }, user_data: { password: 'a' } })).equal(
+  assert.deepEqual(nud({ password: 'a' }), r3)
+  assert.deepEqual(nud({ user: { password: 'a' } }), r3)
+  assert.deepEqual(nud({ user_data: { password: 'a' } }), r3)
+  assert.deepEqual(nud({ password: 'a', user_data: { password: 'c' } }), r3)
+  assert.deepEqual(
+    nud({ user: { password: 'b' }, user_data: { password: 'a' } }),
     r3,
   )
-  expect(
+  assert.deepEqual(
     nud({
       password: 'a',
       user: { password: 'b' },
       user_data: { password: 'c' },
     }),
-  ).equal(r3)
-  expect(nud({ password: 'b', pass: 'a' })).equal(r3)
+    r3,
+  )
+  assert.deepEqual(nud({ password: 'b', pass: 'a' }), r3)
 })
+
+// @hapi/code's include on an object: every key of the expected object is
+// present, with a deep strict equal value.
+function contains(actual, expected) {
+  assert.partialDeepStrictEqual(actual, expected)
+  for (const key of Object.keys(expected)) {
+    if (null != expected[key] && 'object' === typeof expected[key]) {
+      assert.deepEqual(actual[key], expected[key])
+    }
+  }
+}
 
 function make_seneca() {
   var seneca = Seneca({ legacy: false })

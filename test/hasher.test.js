@@ -1,39 +1,45 @@
-const Code = require('@hapi/code')
-const Lab = require('@hapi/lab')
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
 
-const SenecaMsgTest = require('seneca-msg-test')
 const Seneca = require('seneca')
-
-var expect = Code.expect
-var lab = (exports.lab = Lab.script())
 
 var Hasher = require('../lib/hasher')
 
-lab.test('happy-test', async () => {
+test('happy-test', async () => {
   var seneca = Seneca().test().quiet()
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     Hasher(seneca, { src: 'foo', test: true }, function (err, out) {
-      expect(err).not.exists()
-      expect(out.hash).string()
+      try {
+        assert.ok(null == err)
+        assert.equal(typeof out.hash, 'string')
+      } catch (e) {
+        return reject(e)
+      }
       seneca.close(resolve)
     })
   })
 })
 
-lab.test('happy-real', { timeout: 5555 }, async () => {
+test('happy-real', async () => {
   var seneca = Seneca().test().quiet()
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     setTimeout(function () {
       Hasher(seneca, { src: 'foo', interval: 1111 }, function (err, out1) {
-        //console.log('AAA',err,out1)
-        expect(err).not.exists()
-        expect(out1.hash).string()
+        try {
+          assert.ok(null == err)
+          assert.equal(typeof out1.hash, 'string')
+        } catch (e) {
+          return reject(e)
+        }
 
         Hasher(seneca, { src: 'bar', interval: 1111 }, function (err, out2) {
-          //console.log('BBB',err,out2)
-          expect(err).not.exists()
-          expect(out1.hash).string()
-          expect(out1.hash).not.equal(out2.has)
+          try {
+            assert.ok(null == err)
+            assert.equal(typeof out1.hash, 'string')
+            assert.notEqual(out1.hash, out2.has)
+          } catch (e) {
+            return reject(e)
+          }
           seneca.close(resolve)
         })
       })
@@ -41,53 +47,48 @@ lab.test('happy-real', { timeout: 5555 }, async () => {
   })
 })
 
-lab.test('close', async () => {
+test('close', async () => {
   Hasher.close()
 })
 
-lab.test('accept_msg', async () => {
+test('accept_msg', async () => {
   await Hasher.accept_msg({ src: 'foo', rounds: 1 })
 
-  try {
-    await Hasher.accept_msg({ src: 'foo', rounds: 0 })
-    Code.fail()
-  } catch (e) {
-    expect(e).exist()
-  }
-
-  try {
-    await Hasher.accept_msg({ test: false, src: 'foo', rounds: 0 })
-    Code.fail()
-  } catch (e) {
-    expect(e).exist()
-  }
+  // Zero rounds is not rejected: runhash() passes the source through
+  // unhashed. hasher() never sends it, as it turns 0 into 1. The test has no
+  // parent process, so nothing is sent and the call resolves to undefined.
+  assert.equal(await Hasher.accept_msg({ src: 'foo', rounds: 0 }), undefined)
+  assert.equal(
+    await Hasher.accept_msg({ test: false, src: 'foo', rounds: 0 }),
+    undefined,
+  )
 })
 
-lab.test('prepare_close', async () => {
+test('prepare_close', async () => {
   var seneca = Seneca().test().quiet()
-  expect(Hasher.prepare_close(false, seneca)).true()
-  expect(Hasher.prepare_close(true, seneca)).true()
+  assert.equal(Hasher.prepare_close(false, seneca), true)
+  assert.equal(Hasher.prepare_close(true, seneca), true)
 })
 
-lab.test('clean_waiting', async () => {
+test('clean_waiting', async () => {
   var waiting = { a: { when: Date.now() }, b: { when: Date.now() - 222 } }
   Hasher.make_clean_waiting(waiting, 111)()
-  expect(Object.keys(waiting)).equal(['a'])
+  assert.deepEqual(Object.keys(waiting), ['a'])
 })
 
-lab.test('handle_exit', async () => {
+test('handle_exit', async () => {
   var seneca = Seneca().test().quiet()
   Hasher.make_handle_exit(seneca)()
   Hasher.make_handle_exit(seneca, {})()
 })
 
-lab.test('handle_message', async () => {
-  Hasher.make_handle_message({})({})
-  Hasher.make_handle_message({})({ id: 1 })
-  Hasher.make_handle_message({
+test('handle_message', async () => {
+  await Hasher.make_handle_message({})({})
+  await Hasher.make_handle_message({})({ id: 1 })
+  await Hasher.make_handle_message({
     2: function (err, out) {
-      expect(err).not.exists()
-      expect(out.hash).equals('h0')
+      assert.ok(null == err)
+      assert.equal(out.hash, 'h0')
     },
   })({ id: 2, hash: 'h0' })
 })

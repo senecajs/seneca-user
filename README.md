@@ -71,6 +71,19 @@ detailed usage examples:
 * [change](test/change.calls.js)
 * [final](test/final.calls.js)
 
+### Running tests
+
+```sh
+npm install
+npm test
+```
+
+The tests run on the Node.js test runner (`node:test`) with
+`node:assert/strict`, on Node.js 24 or later (`.nvmrc` selects 24).
+`npm test` prints a coverage report and fails if line coverage of
+`user.js` and `lib/` drops below 90%. Run the tests whose names match a
+pattern with `TEST_PATTERN='find_user' npm run test-some`.
+
 
 <!--START:action-list-->
 
