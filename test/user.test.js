@@ -1,13 +1,17 @@
 /* Copyright (c) 2019-2020 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 
 const Seneca = require('seneca')
 const Plugin = require('..')
+const Hasher = require('../lib/hasher')
 
 const Shared = require('./shared')
+
+// Password tests start the hasher child process; stop it so the run exits.
+after(() => Hasher.close())
 
 test('happy', async () => {
   var si = Shared.make_seneca()
@@ -87,6 +91,33 @@ test('legacy-data', async () => {
   assert.equal(out.ok, true)
   contains(out.user, { handle: 'alice' })
   contains(out.login, { token: 'al0', handle: 'alice' })
+})
+
+test('login-reply-no-credentials', async () => {
+  var si = Shared.make_seneca()
+  await si.ready()
+
+  var registered = await si.post('sys:user,register:user', {
+    handle: 'alice',
+    email: 'alice@example.com',
+    pass: 'secret-pass',
+  })
+  assert.equal(registered.ok, true)
+
+  var out = await si.post('sys:user,login:user', {
+    handle: 'alice',
+    pass: 'secret-pass',
+  })
+  assert.equal(out.ok, true)
+
+  assert.equal(out.user.pass, undefined, 'login reply must not carry pass')
+  assert.equal(out.user.salt, undefined, 'login reply must not carry salt')
+
+  // Control: the login reply still carries the user's identity.
+  assert.equal(out.user.id, registered.user.id)
+  assert.equal(out.user.email, 'alice@example.com')
+
+  await si.close()
 })
 
 test('handle-sanitize', async () => {
