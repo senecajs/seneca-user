@@ -796,8 +796,8 @@ Licensed under [MIT][].
 
 [MIT]: ./LICENSE
 [Seneca.js]: https://www.npmjs.com/package/seneca
-[coveralls-badge]: https://coveralls.io/repos/github/senecajs/seneca-user/badge.svg?branch=master
-[coveralls-url]: https://coveralls.io/github/senecajs/seneca-user?branch=master
+[coveralls-badge]: https://coveralls.io/repos/github/senecajs/seneca-user/badge.svg?branch=main
+[coveralls-url]: https://coveralls.io/github/senecajs/seneca-user?branch=main
 [codeclimate-badge]: https://api.codeclimate.com/v1/badges/404faaa89a95635ddfc0/maintainability
 [codeclimate-url]: https://codeclimate.com/github/senecajs/seneca-user/maintainability
 [npm-badge]: https://img.shields.io/npm/v/@seneca/user.svg

@@ -404,8 +404,9 @@ function make_intern() {
 
       if (onetime) {
         full_login_data.onetime_active = true
-        ;(full_login_data.onetime_token = options.make_token()),
-          (full_login_data.onetime_expiry = Date.now() + options.onetime.expire)
+        ;((full_login_data.onetime_token = options.make_token()),
+          (full_login_data.onetime_expiry =
+            Date.now() + options.onetime.expire))
       }
 
       var login = await seneca
