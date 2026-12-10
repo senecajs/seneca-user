@@ -8,6 +8,9 @@ const Crypto = require('crypto')
 const Seneca = require('seneca')
 const Uuid = require('uuid')
 
+const CmdEncrypt = require('./lib/cmd_encrypt.js')
+const CmdPass = require('./lib/cmd_pass.js')
+
 const { Nid } = Seneca.util
 
 module.exports = user
@@ -247,6 +250,12 @@ function make_intern() {
       return out
     },
 
+    // Password hashing and checking are called in-process, not posted as
+    // messages: the plain text must not reach the debug log as a new act
+    // entry (issue #123). The hook actions call these functions too.
+    encrypt_pass: CmdEncrypt.encrypt_pass,
+    check_pass: CmdPass.check_pass,
+
     // expects normalized user data
     build_pass_fields: async function (seneca, user_data, ctx) {
       var pass = user_data.pass
@@ -257,11 +266,11 @@ function make_intern() {
         return { ok: false, why: 'repeat-password-mismatch' }
       }
 
-      var res = await seneca.post('sys:user,hook:password,cmd:encrypt', {
-        pass: pass,
-        salt: salt,
-        whence: 'build',
-      })
+      var res = await intern.encrypt_pass(
+        seneca,
+        { pass: pass, salt: salt },
+        ctx,
+      )
 
       if (res.ok) {
         return {
