@@ -3,6 +3,7 @@
 
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
+const Util = require('node:util')
 
 const Seneca = require('seneca')
 const Plugin = require('..')
@@ -18,6 +19,38 @@ test('happy', async () => {
   si.use('../user')
   await si.ready()
   assert.ok(null != si.find_plugin('user'))
+})
+
+test('redact-repeat', async () => {
+  var si = Seneca({ legacy: false, redact: { keys: ['badge'] } })
+    .test()
+    .quiet()
+    .use('@seneca/entity')
+    .use('../user')
+    .use('../user')
+  await si.ready()
+  assert.deepEqual(si.options().redact.keys, ['badge', 'repeat'])
+
+  si.add('sys:user,change:pass', function (msg, reply) {
+    reply(new Error('change-failed'))
+  })
+
+  var logs = []
+  si.on('log', (entry) => logs.push(Util.inspect(entry, { depth: null })))
+  await assert.rejects(
+    si.post('sys:user,change:pass', {
+      pass: 'open-sesame',
+      repeat: 'open-sesame',
+      badge: 'open-sesame',
+      user_data: { repeat: 'open-sesame' },
+      handle: 'alice',
+    }),
+    /change-failed/,
+  )
+
+  var text = logs.join('\n')
+  assert.ok(text.includes('alice'))
+  assert.ok(!text.includes('open-sesame'))
 })
 
 test('export', async () => {
