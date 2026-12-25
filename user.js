@@ -73,6 +73,8 @@ function user(options) {
   var seneca = this
   var ctx = intern.make_ctx({}, options)
 
+  intern.redact_repeat(seneca)
+
   // TODO @seneca/audit - record user modifications - e.g activate
   // TODO @seneca/microcache - short duration cache of msg responses
 
@@ -245,6 +247,16 @@ function make_intern() {
       }
 
       return out
+    },
+
+    // `repeat` holds the password a second time. Seneca redacts `pass` and
+    // `password` in logs, but it does not know this name. Keep the names that
+    // the application added.
+    redact_repeat: function (seneca) {
+      var keys = (seneca.options().redact || {}).keys || []
+      if (!keys.includes('repeat')) {
+        seneca.options({ redact: { keys: [...keys, 'repeat'] } })
+      }
     },
 
     // expects normalized user data

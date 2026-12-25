@@ -15,6 +15,9 @@ git history.
 * The peer dependency `seneca-promisify` is removed. Seneca 4 has
   `post`, `message` and promises built in, and deprecates the promisify
   plugin (D4). Do not load it.
+* The password in `repeat` is redacted in logs, like `pass` and
+  `password`. The plugin adds the name to the Seneca option `redact.keys`,
+  and keeps the names that the application set.
 * Option defaults (B13). Seneca 4 builds a closed shape from plain
   defaults, and it read the default arrays `handle.reserved` and
   `fields.standard` as fixed-length tuples: a longer list stopped the
