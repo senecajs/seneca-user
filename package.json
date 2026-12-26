@@ -54,9 +54,7 @@
   "engines": {
     "node": ">=24"
   },
-  "dependencies": {
-    "uuid": "^10.0.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@seneca/entity": "^29.0.0",
     "prettier": "^3.3.1",
