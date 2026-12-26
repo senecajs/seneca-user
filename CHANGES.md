@@ -34,7 +34,9 @@ git history.
   Seneca 3 ignored such keys.
 * The password hasher stops its child process on `sys:seneca,cmd:close`
   instead of the deprecated `role:seneca,cmd:close` (D4). Password
-  hashing, salts, pepper and tokens are unchanged.
+  hashing, salts and pepper are unchanged.
+* Tokens come from `crypto.randomUUID` of Node.js, and the dependency
+  `uuid` is removed. Tokens stay random version 4 UUIDs.
 * The package now ships `user-doc.js`. The `files` list named
   `user-docs.js`, which does not exist.
 * README: install and quick example for Seneca 4 and `@seneca/entity`.

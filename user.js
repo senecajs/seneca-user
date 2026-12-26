@@ -6,7 +6,7 @@ const Assert = require('assert')
 const Crypto = require('crypto')
 
 const Seneca = require('seneca')
-const Uuid = require('uuid')
+const { randomUUID } = require('node:crypto')
 
 const { Nid } = Seneca.util
 
@@ -379,7 +379,7 @@ function make_intern() {
 
     make_handle: Nid({ length: '12', alphabet: 'abcdefghijklmnopqrstuvwxyz' }),
 
-    make_token: Uuid.v4, // Random! Don't leak things.
+    make_token: () => randomUUID(), // Random! Don't leak things.
 
     make_login: async function (spec) {
       /* $lab:coverage:off$ */
